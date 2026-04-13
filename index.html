@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d0500">
+<meta name="description" content="画下你的符文，系统为你匹配今日运势，念咒燃符，心诚则灵。">
+
+<!-- Open Graph / 微信分享 -->
+<meta property="og:type"        content="website">
+<meta property="og:title"       content="道家符咒祈福 · 今日求符">
+<meta property="og:description" content="画下你的符文，系统为你匹配今日运势，念咒燃符，心诚则灵。">
+<meta property="og:image"       content="https://og-image-placeholder.vercel.app/道家符咒祈福.png">
+
+<!-- iOS Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="符咒祈福">
+
+<title>道家符咒祈福 · 今日求符</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+html, body {
+  width:100%; height:100%;
+  background:#0d0500;
+  font-family:'Noto Serif SC','STSong','FangSong','仿宋',serif;
+  color:#f0d080;
+  overflow:hidden;
+  user-select:none; -webkit-user-select:none;
+}
+
+.screen {
+  position:absolute; inset:0;
+  display:none; flex-direction:column;
+  align-items:center; justify-content:center;
+  overflow-y:auto; overflow-x:hidden;
+  padding:0 24px 30px;
+}
+.screen.active { display:flex; }
+
+.divider {
+  width:140px; height:1px; margin:10px auto;
+  background:linear-gradient(to right,transparent,#c9a227,transparent);
+}
+
+/* ═══ SCREEN 1: HOME ═══ */
+#screen-home {
+  background:radial-gradient(ellipse at 50% 35%,#200a00 0%,#0d0500 70%);
+  gap:18px;
+}
+.home-title {
+  font-size:2.2rem; letter-spacing:.4em;
+  color:#f0d080;
+  text-shadow:0 0 30px rgba(200,150,30,.5);
+  text-align:center;
+}
+.home-sub {
+  font-size:.82rem; color:#9a7040;
+  letter-spacing:.2em; text-align:center; line-height:2;
+}
+.home-deco {
+  font-size:3rem; text-align:center;
+  animation:float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%,100%{transform:translateY(0);}
+  50%{transform:translateY(-8px);}
+}
+.home-hint {
+  font-size:.72rem; color:#6a4020;
+  letter-spacing:.15em; text-align:center; margin-top:6px;
+}
+
+/* ═══ SCREEN 2: DRAW ═══ */
+#screen-draw {
+  background:radial-gradient(ellipse at 50% 30%,#1a0800 0%,#0d0500 70%);
+  justify-content:flex-start; gap:0;
+}
+.draw-header {
+  text-align:center; padding:20px 0 12px; width:100%;
+}
+.draw-header h2 { font-size:1.2rem; letter-spacing:.3em; color:#c9a227; }
+.draw-header p  { font-size:.75rem; color:#9a7040; margin-top:6px; letter-spacing:.15em; }
+
+.paper-wrap {
+  position:relative;
+  width:min(240px, 62vw);
+  /* aspect-ratio set in JS */
+  flex-shrink:0;
+}
+.paper-wrap canvas {
+  width:100%; height:100%; display:block;
+  border-radius:6px;
+  box-shadow:0 0 32px rgba(200,162,39,.22), 0 4px 20px rgba(0,0,0,.6);
+}
+#draw-canvas { touch-action:none; cursor:crosshair; }
+
+.draw-tools {
+  display:flex; gap:12px; margin:16px 0 8px; width:100%; max-width:280px;
+}
+.draw-tools button { flex:1; }
+
+.draw-tip {
+  font-size:.72rem; color:#6a4020;
+  letter-spacing:.1em; text-align:center; margin-top:4px;
+}
+
+/* ═══ SCREEN 3: ANALYZE ═══ */
+#screen-analyze {
+  background:#000;
+  gap:24px;
+}
+.analyze-paper-wrap {
+  position:relative;
+  width:min(180px,50vw);
+  border-radius:6px; overflow:hidden;
+  box-shadow:0 0 40px rgba(100,200,255,.15);
+}
+.analyze-paper-wrap canvas { width:100%; height:100%; display:block; }
+#scan-overlay {
+  position:absolute; inset:0; pointer-events:none;
+}
+.analyze-msgs {
+  text-align:center; min-height:60px;
+}
+.analyze-msg {
+  font-size:.9rem; color:#66aacc; letter-spacing:.15em;
+  animation:fadein .4s ease;
+}
+@keyframes fadein { from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:translateY(0);} }
+.analyze-dots { color:#66aacc; }
+
+/* Result reveal */
+.result-reveal {
+  text-align:center;
+  animation:popIn .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes popIn {
+  from{opacity:0;transform:scale(.7);}
+  to{opacity:1;transform:scale(1);}
+}
+.result-name {
+  font-size:2.2rem; letter-spacing:.35em;
+  color:#f0d080;
+  text-shadow:0 0 20px rgba(200,162,39,.7);
+  margin-bottom:8px;
+}
+.result-scene {
+  font-size:.85rem; color:#c9a227; letter-spacing:.1em; line-height:1.8;
+}
+
+/* ═══ SCREEN 4: INSTRUCTIONS ═══ */
+#screen-instr {
+  background:radial-gradient(ellipse at 50% 30%,#1a0800 0%,#0d0500 70%);
+  justify-content:flex-start; gap:0;
+}
+.instr-talisman-wrap {
+  width:min(110px,30vw);
+  border-radius:6px; overflow:hidden;
+  border:2px solid #c9a227;
+  box-shadow:0 0 24px rgba(200,162,39,.25);
+  margin:20px 0 14px; flex-shrink:0;
+}
+.instr-talisman-wrap canvas { width:100%; height:100%; display:block; }
+
+.matched-badge {
+  background:rgba(200,162,39,.1);
+  border:1px solid #7a5010; border-radius:20px;
+  padding:6px 18px; font-size:.78rem;
+  color:#c9a227; letter-spacing:.15em; margin-bottom:14px;
+}
+
+.instr-card {
+  width:100%; max-width:310px;
+  background:rgba(20,8,0,.92);
+  border:1px solid #5a3a10; border-radius:8px;
+  padding:20px; text-align:center;
+}
+.instr-title { font-size:.92rem; color:#c9a227; letter-spacing:.22em; margin-bottom:14px; }
+.instr-card p { font-size:.8rem; color:#9a7040; line-height:1.8; }
+.mantra-box {
+  font-size:1.05rem; color:#f0d080; letter-spacing:.12em;
+  padding:12px; border:1px solid #5a3a10; border-radius:5px;
+  margin:12px 0; background:rgba(200,162,39,.06); line-height:1.7;
+}
+.note-sm { font-size:.74rem !important; line-height:2.2 !important; }
+
+/* ═══ SCREEN 5: BURN ═══ */
+#screen-burn { background:#000; justify-content:center; }
+.burn-top {
+  position:absolute; top:0; left:0; right:0; padding:16px 28px 0;
+}
+.prog-track {
+  height:5px; background:rgba(255,255,255,.08); border-radius:3px; overflow:hidden;
+}
+.prog-fill {
+  height:100%; width:0%;
+  background:linear-gradient(to right,#ff3300,#ff7700,#ffcc00);
+  border-radius:3px; transition:width .15s linear;
+}
+.prog-label {
+  text-align:center; font-size:.7rem; color:#9a7040; margin-top:5px; letter-spacing:.08em;
+}
+.burn-canvas-wrap { position:relative; flex-shrink:0; }
+#burn-canvas { display:block; border-radius:6px; }
+.mic-area {
+  position:absolute; bottom:58px; left:0; right:0; text-align:center;
+}
+.mic-lbl {
+  font-size:.82rem; color:#9a7040; letter-spacing:.08em; transition:color .3s;
+}
+.mic-lbl.on { color:#ffaa00; }
+.mantra-ghost {
+  position:absolute; bottom:26px; left:0; right:0; text-align:center;
+  font-size:.82rem; color:rgba(200,162,39,.38); letter-spacing:.1em;
+}
+#hold-btn {
+  position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+  width:100px; height:100px; border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#dd3300,#880a00);
+  border:3px solid #ff4400; color:#f0d080;
+  font-size:.8rem; font-family:inherit; letter-spacing:.1em;
+  cursor:pointer; display:none;
+  flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; box-shadow:0 0 26px rgba(180,0,0,.4);
+  -webkit-touch-callout:none;
+}
+#hold-btn.show { display:flex; }
+
+/* ═══ SCREEN 6: COMPLETE ═══ */
+#screen-complete {
+  background:radial-gradient(ellipse at 50% 40%,#200a00 0%,#0d0500 80%);
+  justify-content:center; gap:16px;
+}
+#complete-fx { position:absolute; inset:0; pointer-events:none; }
+.cmp-glow {
+  font-size:2.8rem; text-align:center;
+  animation:glowPulse 2.2s infinite ease-in-out;
+}
+@keyframes glowPulse {
+  0%,100%{text-shadow:0 0 18px rgba(255,200,0,.4);transform:scale(1);}
+  50%{text-shadow:0 0 40px rgba(255,200,0,.9);transform:scale(1.06);}
+}
+.cmp-title { font-size:1.45rem; letter-spacing:.35em; text-align:center; }
+.cmp-card {
+  background:rgba(200,162,39,.07); border:1px solid #5a3a10;
+  border-radius:8px; padding:22px 26px; text-align:center; max-width:290px;
+}
+.cmp-headline { font-size:1.22rem; color:#ffcc44; letter-spacing:.08em; margin-bottom:10px; line-height:1.7; }
+.cmp-body     { font-size:.8rem; color:#c9a227; line-height:2; }
+.cmp-note     { font-size:.72rem; color:#9a7040; letter-spacing:.1em; }
+.cmp-btns     { display:flex; gap:12px; align-items:center; }
+
+/* ═══ BUTTONS ═══ */
+.btn-primary {
+  background:linear-gradient(135deg,#8b1500,#cc2200);
+  color:#f0d080; border:1px solid #ff4400;
+  border-radius:6px; padding:13px 22px;
+  font-size:.9rem; font-family:inherit;
+  letter-spacing:.15em; cursor:pointer; width:100%;
+  margin-top:12px; transition:opacity .18s;
+}
+.btn-primary:active { opacity:.75; }
+.btn-secondary {
+  background:transparent; color:#9a7040;
+  border:1px solid #5a3a10; border-radius:6px;
+  padding:13px 20px; font-size:.86rem;
+  font-family:inherit; letter-spacing:.1em;
+  cursor:pointer; white-space:nowrap; transition:opacity .18s;
+}
+.btn-secondary:active { opacity:.7; }
+.btn-ghost {
+  background:transparent; color:#6a4020;
+  border:1px solid #3a2010; border-radius:6px;
+  padding:11px 18px; font-size:.84rem;
+  font-family:inherit; letter-spacing:.1em; cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<!-- ──── SCREEN 1: HOME ──── -->
+<div id="screen-home" class="screen active">
+  <div class="home-deco">☰</div>
+  <div class="divider"></div>
+  <h1 class="home-title">今日求符</h1>
+  <div class="divider"></div>
+  <p class="home-sub">天机不可泄露<br>但符文可以感知</p>
+  <button class="btn-primary" style="max-width:200px;margin-top:24px" id="home-start-btn">开始求符</button>
+  <p class="home-hint" style="margin-top:14px">写下心中所想，符自会显灵</p>
+</div>
+
+<!-- ──── SCREEN 2: DRAW ──── -->
+<div id="screen-draw" class="screen" style="justify-content:flex-start">
+  <div class="draw-header">
+    <h2>写下你的符文</h2>
+    <p>心诚则灵，随心而画</p>
+  </div>
+  <div class="paper-wrap" id="paper-wrap">
+    <canvas id="draw-bg-canvas"></canvas>
+    <canvas id="draw-canvas" style="position:absolute;top:0;left:0"></canvas>
+  </div>
+  <div class="draw-tools">
+    <button class="btn-ghost" id="clear-btn">重 写</button>
+    <button class="btn-primary" style="margin-top:0" id="done-btn">完 成 →</button>
+  </div>
+  <p class="draw-tip">在符纸上书写，完成后点击「完成」</p>
+</div>
+
+<!-- ──── SCREEN 3: ANALYZE ──── -->
+<div id="screen-analyze" class="screen">
+  <div class="analyze-paper-wrap" id="analyze-paper-wrap">
+    <canvas id="analyze-canvas"></canvas>
+    <canvas id="scan-overlay"></canvas>
+  </div>
+  <div class="analyze-msgs" id="analyze-msgs">
+    <div class="analyze-msg" id="analyze-msg">正在感知符文能量...</div>
+  </div>
+  <!-- Result (hidden until reveal) -->
+  <div class="result-reveal" id="result-reveal" style="display:none">
+    <div class="result-name" id="result-name"></div>
+    <div class="result-scene" id="result-scene"></div>
+  </div>
+</div>
+
+<!-- ──── SCREEN 4: INSTRUCTIONS ──── -->
+<div id="screen-instr" class="screen" style="justify-content:flex-start">
+  <div class="instr-talisman-wrap" id="instr-talisman-wrap">
+    <canvas id="instr-canvas"></canvas>
+  </div>
+  <div class="matched-badge" id="matched-badge">✦ 系统为你匹配到：摸鱼符 ✦</div>
+  <div class="instr-card">
+    <div class="instr-title">【 使 用 说 明 】</div>
+    <p>对准手机麦克风，持续大声念：</p>
+    <div class="mantra-box" id="mantra-box"></div>
+    <p class="note-sm">
+      持续念诵直到符咒完全燃尽<br>
+      停止说话则燃烧暂停<br>
+      符咒燃尽，方可显灵
+    </p>
+    <button class="btn-primary" id="start-burn-btn">开始念咒，燃烧此符 🔥</button>
+  </div>
+</div>
+
+<!-- ──── SCREEN 5: BURN ──── -->
+<div id="screen-burn" class="screen">
+  <div class="burn-top">
+    <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+    <div class="prog-label" id="prog-label">准备开始念咒...</div>
+  </div>
+  <div class="burn-canvas-wrap" id="burn-wrap">
+    <canvas id="burn-canvas"></canvas>
+    <div class="mic-area">
+      <div class="mic-lbl" id="mic-lbl">🎤 准备中...</div>
+    </div>
+    <div class="mantra-ghost" id="mantra-ghost"></div>
+    <button id="hold-btn">
+      <span style="font-size:1.5rem;margin-bottom:3px">🔥</span>
+      <span>按住<br>念咒</span>
+    </button>
+  </div>
+</div>
+
+<!-- ──── SCREEN 6: COMPLETE ──── -->
+<div id="screen-complete" class="screen">
+  <canvas id="complete-fx"></canvas>
+  <div class="cmp-glow">✨</div>
+  <div class="cmp-title">仪 式 完 成</div>
+  <div class="cmp-card">
+    <div class="cmp-headline" id="cmp-headline"></div>
+    <div class="cmp-body"     id="cmp-body"></div>
+  </div>
+  <div class="cmp-note">今天是你的幸运日，好好享受吧</div>
+  <div class="cmp-btns">
+    <button class="btn-secondary" id="restart-btn">再求一符</button>
+    <button class="btn-primary" style="width:auto;margin-top:0;padding:13px 24px" id="share-btn">分享好运</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════
+const TALISMANS = [
+  { name:'摸鱼符',  scene:'老板今天不来公司',         mantra:'"老板消失  老板消失  老板消失"',    headline:'摸鱼自由已到账',        body:'恭喜！今日老板有事外出\n今天随便摸，没人管你' },
+  { name:'桃花符',  scene:'TA今天会主动跟你说话',      mantra:'"看我看我  快看我"',               headline:'桃花运已开启',           body:'恭喜！今日你气场全开\nTA已经注意到你了' },
+  { name:'彩票符',  scene:'今天买彩票必中一注',        mantra:'"来来来  中奖号码快来"',            headline:'财神已点名你',           body:'恭喜！今日彩票财神到访\n惊喜正在路上赶来' },
+  { name:'外卖符',  scene:'外卖准时到达还多送小菜',    mantra:'"快点快点  再快点"',               headline:'外卖小哥已收到信号',     body:'恭喜！今日外卖小哥\n与你心意完全相通' },
+  { name:'会议符',  scene:'今天的会议全部取消',        mantra:'"取消取消  快取消"',               headline:'会议室已对你永久关闭',   body:'恭喜！今日会议全部取消\n时间完全属于你' },
+  { name:'消息符',  scene:'暗恋的人今天回复你消息',    mantra:'"回我回我  快回我"',               headline:'TA已在回复中',           body:'恭喜！今日TA的手指\n已被你的心意牵引' }
+];
+
+const ANALYZE_MSGS = [
+  '正在感知符文能量...',
+  '分析笔势走向...',
+  '匹配天机数据库...',
+  '解读墨迹气场...',
+  '即将揭晓...'
+];
+
+// ══════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════
+let talismanData  = null;
+let userDrawing   = null;   // ImageData of user's drawing
+let burnProgress  = 0;
+let speakAccum    = 0;
+const TOTAL_SEC   = 15;
+let micMode    = true;
+let isSpeaking = false;
+let audioCtx   = null;
+let analyser   = null;
+let micStream  = null;
+let burnRafId  = null;
+let lastTs     = null;
+let fireParticles = [];
+let talismanOff   = null;
+
+// Drawing state
+let isDrawing  = false;
+let lastPt     = null;
+let drawPoints = [];
+
+// ══════════════════════════════════════
+//  SCREENS
+// ══════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+
+// ══════════════════════════════════════
+//  PAPER BACKGROUND DRAWING
+// ══════════════════════════════════════
+function drawPaper(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  // Paper fill
+  const g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,'#f5dc6a'); g.addColorStop(.5,'#ecc840'); g.addColorStop(1,'#d8b028');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  // Grain
+  ctx.strokeStyle = 'rgba(0,0,0,.035)'; ctx.lineWidth=.6;
+  for (let y=0;y<H;y+=7) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+
+  // Outer border
+  ctx.strokeStyle='#7a3a00'; ctx.lineWidth=2;
+  ctx.strokeRect(4,4,W-8,H-8);
+  ctx.lineWidth=.8; ctx.strokeStyle='#9a5010';
+  ctx.strokeRect(8,8,W-16,H-16);
+
+  // Top decoration
+  ctx.fillStyle='#5a2000';
+  ctx.font=`bold ${Math.floor(W*.14)}px serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('符', W/2, H*.07);
+
+  // Small corner marks
+  [[12,12],[W-12,12],[12,H-12],[W-12,H-12]].forEach(([x,y])=>{
+    ctx.fillStyle='rgba(120,50,0,.3)';
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+  });
+
+  // Bottom seal
+  ctx.fillStyle='rgba(160,20,0,.1)';
+  ctx.beginPath(); ctx.arc(W/2,H*.91,W*.12,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='#aa1800'; ctx.lineWidth=1.2; ctx.stroke();
+  ctx.fillStyle='#aa1800';
+  ctx.font=`bold ${Math.floor(W*.1)}px serif`;
+  ctx.fillText('印', W/2, H*.91);
+}
+
+// ══════════════════════════════════════
+//  SCREEN 2: DRAW
+// ══════════════════════════════════════
+function initDrawScreen() {
+  const wrap = document.getElementById('paper-wrap');
+  const W = Math.min(240, Math.floor(window.innerWidth * 0.62));
+  const H = Math.floor(W * 1.65);
+  wrap.style.width  = W + 'px';
+  wrap.style.height = H + 'px';
+
+  const bgCanvas = document.getElementById('draw-bg-canvas');
+  bgCanvas.width=W; bgCanvas.height=H;
+  drawPaper(bgCanvas);
+
+  const dc = document.getElementById('draw-canvas');
+  dc.width=W; dc.height=H;
+  dc.style.width=W+'px'; dc.style.height=H+'px';
+
+  clearDrawCanvas();
+  bindDrawEvents(dc);
+}
+
+function clearDrawCanvas() {
+  const dc  = document.getElementById('draw-canvas');
+  const ctx = dc.getContext('2d');
+  ctx.clearRect(0,0,dc.width,dc.height);
+  drawPoints = [];
+  lastPt = null;
+}
+
+function bindDrawEvents(canvas) {
+  // Remove old listeners by replacing element with clone
+  const nc = canvas.cloneNode(true);
+  canvas.parentNode.replaceChild(nc, canvas);
+  nc.id = 'draw-canvas';
+
+  function getP(e) {
+    const r   = nc.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return {
+      x:(src.clientX - r.left) * (nc.width / r.width),
+      y:(src.clientY - r.top)  * (nc.height / r.height)
+    };
+  }
+
+  nc.addEventListener('mousedown',  e=>{isDrawing=true; onStart(getP(e));});
+  nc.addEventListener('mousemove',  e=>{if(isDrawing) onMove(getP(e), nc);});
+  nc.addEventListener('mouseup',    ()=>{ isDrawing=false; lastPt=null; });
+  nc.addEventListener('mouseleave', ()=>{ isDrawing=false; lastPt=null; });
+  nc.addEventListener('touchstart', e=>{e.preventDefault(); isDrawing=true; onStart(getP(e));}, {passive:false});
+  nc.addEventListener('touchmove',  e=>{e.preventDefault(); if(isDrawing) onMove(getP(e), nc);}, {passive:false});
+  nc.addEventListener('touchend',   ()=>{ isDrawing=false; lastPt=null; });
+}
+
+function onStart(pt) { lastPt=pt; drawPoints=[pt]; }
+
+function onMove(pt, canvas) {
+  if (!lastPt) { lastPt=pt; return; }
+  const ctx = canvas.getContext('2d');
+  const dx  = pt.x - lastPt.x, dy = pt.y - lastPt.y;
+  const speed = Math.sqrt(dx*dx+dy*dy);
+  const width = Math.max(1.5, Math.min(7, 18/(speed+1) + 1.5));
+
+  ctx.strokeStyle = 'rgba(22,8,0,0.88)';
+  ctx.lineWidth   = width;
+  ctx.lineCap     = 'round'; ctx.lineJoin='round';
+
+  drawPoints.push(pt);
+  if (drawPoints.length >= 3) {
+    const p0=drawPoints[drawPoints.length-3];
+    const p1=drawPoints[drawPoints.length-2];
+    const p2=pt;
+    const mx=(p1.x+p2.x)/2, my=(p1.y+p2.y)/2;
+    ctx.beginPath();
+    ctx.moveTo((p0.x+p1.x)/2, (p0.y+p1.y)/2);
+    ctx.quadraticCurveTo(p1.x,p1.y,mx,my);
+    ctx.stroke();
+  }
+  lastPt=pt;
+}
+
+// ══════════════════════════════════════
+//  SCREEN 3: ANALYZE
+// ══════════════════════════════════════
+function startAnalyze() {
+  // Pick random talisman
+  talismanData = TALISMANS[Math.floor(Math.random()*TALISMANS.length)];
+
+  // Copy user drawing to analyze canvas
+  const dc  = document.getElementById('draw-canvas');
+  const bgC = document.getElementById('draw-bg-canvas');
+  const W   = dc.width, H = dc.height;
+
+  // Size analyze canvas
+  const aW = Math.floor(W * .75), aH = Math.floor(H * .75);
+  const apWrap = document.getElementById('analyze-paper-wrap');
+  apWrap.style.width  = aW + 'px';
+  apWrap.style.height = aH + 'px';
+
+  const ac = document.getElementById('analyze-canvas');
+  ac.width=aW; ac.height=aH;
+  const actx = ac.getContext('2d');
+  actx.drawImage(bgC, 0,0,W,H, 0,0,aW,aH);
+  actx.drawImage(dc,  0,0,W,H, 0,0,aW,aH);
+
+  // Scan overlay canvas
+  const sc = document.getElementById('scan-overlay');
+  sc.width=aW; sc.height=aH;
+  sc.style.width  = aW + 'px';
+  sc.style.height = aH + 'px';
+
+  // Save user drawing for burn screen
+  userDrawing = { bgCanvas: bgC, drawCanvas: dc, W, H };
+
+  // Hide result, show msgs
+  document.getElementById('result-reveal').style.display = 'none';
+  document.getElementById('analyze-msgs').style.display  = 'block';
+
+  showScreen('analyze');
+  runScanAnimation(sc, aH);
+}
+
+function runScanAnimation(scanCanvas, H) {
+  const ctx = scanCanvas.getContext('2d');
+  let scanY  = 0;
+  let msgIdx = 0;
+  const startTime = Date.now();
+  const DURATION  = 2800; // ms
+
+  function setMsg(txt) {
+    const el = document.getElementById('analyze-msg');
+    el.textContent = txt;
+    el.style.animation='none';
+    void el.offsetHeight;
+    el.style.animation='';
+  }
+
+  const msgInterval = setInterval(()=>{
+    msgIdx = (msgIdx+1) % ANALYZE_MSGS.length;
+    setMsg(ANALYZE_MSGS[msgIdx]);
+  }, 600);
+
+  function loop() {
+    const elapsed = Date.now() - startTime;
+    const t = Math.min(elapsed/DURATION, 1);
+    scanY = t * H;
+
+    ctx.clearRect(0,0,scanCanvas.width,H);
+
+    // Scan line glow
+    const sg = ctx.createLinearGradient(0, scanY-30, 0, scanY+6);
+    sg.addColorStop(0,'rgba(100,200,255,0)');
+    sg.addColorStop(.7,'rgba(100,200,255,.45)');
+    sg.addColorStop(1,'rgba(100,200,255,.7)');
+    ctx.fillStyle=sg;
+    ctx.fillRect(0,scanY-30,scanCanvas.width,36);
+
+    // Bright line
+    ctx.fillStyle='rgba(150,230,255,.9)';
+    ctx.fillRect(0,scanY,scanCanvas.width,2);
+
+    if (t < 1) {
+      requestAnimationFrame(loop);
+    } else {
+      clearInterval(msgInterval);
+      ctx.clearRect(0,0,scanCanvas.width,H);
+      revealResult();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function revealResult() {
+  const msgsEl = document.getElementById('analyze-msgs');
+  const revEl  = document.getElementById('result-reveal');
+
+  msgsEl.style.display='none';
+  revEl.style.display='block';
+  document.getElementById('result-name').textContent  = talismanData.name;
+  document.getElementById('result-scene').textContent = talismanData.scene;
+
+  // Auto advance to instructions after 2s
+  setTimeout(showInstructions, 2000);
+}
+
+// ══════════════════════════════════════
+//  SCREEN 4: INSTRUCTIONS
+// ══════════════════════════════════════
+function showInstructions() {
+  const { bgCanvas, drawCanvas, W, H } = userDrawing;
+
+  // Draw small preview of user's talisman
+  const iw = document.getElementById('instr-talisman-wrap');
+  const pw = Math.min(110, Math.floor(window.innerWidth*.28));
+  const ph = Math.floor(pw * (H/W));
+  iw.style.width  = pw + 'px';
+  iw.style.height = ph + 'px';
+
+  const ic = document.getElementById('instr-canvas');
+  ic.width=pw; ic.height=ph;
+  const ictx = ic.getContext('2d');
+  ictx.drawImage(bgCanvas,   0,0,W,H, 0,0,pw,ph);
+  ictx.drawImage(drawCanvas, 0,0,W,H, 0,0,pw,ph);
+
+  document.getElementById('matched-badge').textContent = `✦ 系统为你匹配到：${talismanData.name} ✦`;
+  document.getElementById('mantra-box').textContent    = talismanData.mantra;
+
+  showScreen('instr');
+}
+
+// ══════════════════════════════════════
+//  SCREEN 5: BURN
+// ══════════════════════════════════════
+async function startBurning() {
+  burnProgress=0; speakAccum=0;
+  isSpeaking=false; fireParticles=[];
+  lastTs=null; talismanOff=null;
+
+  const { bgCanvas, drawCanvas, W, H } = userDrawing;
+
+  // Scale burn canvas to fit screen
+  const maxH = Math.floor(window.innerHeight * 0.55);
+  const maxW = Math.floor(window.innerWidth  * 0.7);
+  const scale = Math.min(maxW/W, maxH/H, 1);
+  const bW = Math.floor(W*scale), bH = Math.floor(H*scale);
+
+  const bc = document.getElementById('burn-canvas');
+  bc.width=bW; bc.height=bH;
+  bc.style.width=bW+'px'; bc.style.height=bH+'px';
+
+  // Set wrap size for absolute children positioning
+  const bwrap = document.getElementById('burn-wrap');
+  bwrap.style.width =bW+'px';
+  bwrap.style.height=bH+'px';
+
+  // Prepare offscreen with user's drawing
+  talismanOff = document.createElement('canvas');
+  talismanOff.width=bW; talismanOff.height=bH;
+  const tCtx = talismanOff.getContext('2d');
+  tCtx.drawImage(bgCanvas,   0,0,W,H, 0,0,bW,bH);
+  tCtx.drawImage(drawCanvas, 0,0,W,H, 0,0,bW,bH);
+
+  document.getElementById('mantra-ghost').textContent = talismanData.mantra;
+  document.getElementById('prog-fill').style.width='0%';
+  document.getElementById('prog-label').textContent='准备开始念咒...';
+  document.getElementById('mic-lbl').textContent='🎤 准备中...';
+  document.getElementById('hold-btn').classList.remove('show');
+
+  showScreen('burn');
+
+  try {
+    if(audioCtx){try{audioCtx.close();}catch(e){}}
+    audioCtx  = new (window.AudioContext||window.webkitAudioContext)();
+    micStream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    const src = audioCtx.createMediaStreamSource(micStream);
+    analyser  = audioCtx.createAnalyser();
+    analyser.fftSize=256; src.connect(analyser);
+    micMode=true;
+    document.getElementById('mic-lbl').textContent='🎤 对准麦克风大声念咒';
+  } catch(e) {
+    micMode=false; analyser=null;
+    document.getElementById('mic-lbl').textContent='（无麦克风，请长按按钮）';
+    document.getElementById('hold-btn').classList.add('show');
+    setupHoldBtn();
+  }
+
+  if(burnRafId) cancelAnimationFrame(burnRafId);
+  burnRafId = requestAnimationFrame(burnLoop);
+}
+
+function getVol() {
+  if(!analyser) return 0;
+  const d=new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(d);
+  let s=0; for(let i=0;i<d.length;i++) s+=d[i];
+  return s/d.length;
+}
+
+function setupHoldBtn() {
+  const btn = document.getElementById('hold-btn');
+  const on  = ()=>{ isSpeaking=true; };
+  const off = ()=>{ isSpeaking=false; };
+  btn.addEventListener('mousedown',on);
+  btn.addEventListener('mouseup',off); btn.addEventListener('mouseleave',off);
+  btn.addEventListener('touchstart',e=>{e.preventDefault();on();},{passive:false});
+  btn.addEventListener('touchend',off); btn.addEventListener('touchcancel',off);
+}
+
+// ══════════════════════════════════════
+//  BURN LOOP
+// ══════════════════════════════════════
+function burnLoop(ts) {
+  if(!lastTs) lastTs=ts;
+  const dt=Math.min((ts-lastTs)/1000,.08);
+  lastTs=ts;
+
+  if(micMode) isSpeaking=getVol()>11;
+
+  const ml=document.getElementById('mic-lbl');
+  if(isSpeaking){ ml.textContent='🔥 念咒中... 继续！'; ml.className='mic-lbl on'; }
+  else { ml.className='mic-lbl'; if(micMode) ml.textContent='🎤 大声念咒，符咒才会燃烧'; }
+
+  if(isSpeaking && burnProgress<1) {
+    speakAccum+=dt; burnProgress=Math.min(speakAccum/TOTAL_SEC,1);
+  }
+
+  const pct=(burnProgress*100).toFixed(0);
+  document.getElementById('prog-fill').style.width=pct+'%';
+  const rem=Math.max(0,Math.ceil(TOTAL_SEC-speakAccum));
+  if(burnProgress>=1) document.getElementById('prog-label').textContent='符咒燃尽！';
+  else if(isSpeaking) document.getElementById('prog-label').textContent=`还需 ${rem} 秒...`;
+  else document.getElementById('prog-label').textContent=burnProgress>0?'停下了！继续念咒':'对准麦克风开始念';
+
+  drawBurnFrame(dt);
+
+  if(burnProgress>=1){
+    setTimeout(()=>{ stopBurning(); showComplete(); },1400);
+    return;
+  }
+  burnRafId=requestAnimationFrame(burnLoop);
+}
+
+function drawBurnFrame(dt) {
+  const canvas=document.getElementById('burn-canvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const burnLine=H*(1-burnProgress);
+
+  // Unburned portion
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,W,burnLine); ctx.clip();
+  ctx.drawImage(talismanOff,0,0);
+  ctx.restore();
+
+  // Ash area
+  if(burnProgress>0){
+    const ag=ctx.createLinearGradient(0,burnLine,0,H);
+    ag.addColorStop(0,'rgba(15,5,0,.96)'); ag.addColorStop(1,'rgba(5,1,0,.8)');
+    ctx.fillStyle=ag; ctx.fillRect(0,burnLine,W,H-burnLine);
+    ctx.fillStyle='rgba(50,30,10,.45)';
+    for(let i=0;i<100;i++){
+      const ax=(i*137.5)%W, ay=burnLine+((i*83.7)%(H-burnLine+1));
+      if(Math.sin(i*4.1+burnProgress*8)<.25){
+        ctx.beginPath(); ctx.arc(ax,ay,1.1,0,Math.PI*2); ctx.fill();
+      }
+    }
+  }
+
+  // Ember glow
+  if(burnProgress>0.01&&burnProgress<1){
+    const eg=ctx.createLinearGradient(0,burnLine-10,0,burnLine+16);
+    eg.addColorStop(0,'rgba(255,180,0,0)');
+    eg.addColorStop(.4,'rgba(255,90,0,.5)');
+    eg.addColorStop(1,'rgba(30,10,0,0)');
+    ctx.fillStyle=eg; ctx.fillRect(0,burnLine-10,W,26);
+  }
+
+  if(isSpeaking&&burnProgress<1) spawnFire(burnLine,W);
+  drawFire(ctx,dt);
+}
+
+function spawnFire(burnLine,W){
+  for(let i=0;i<4;i++){
+    fireParticles.push({
+      x:W*.12+Math.random()*W*.76, y:burnLine+Math.random()*8,
+      vx:(Math.random()-.5)*58, vy:-(Math.random()*78+42),
+      life:1, decay:Math.random()*.9+.5, size:Math.random()*11+5
+    });
+  }
+  if(fireParticles.length>110) fireParticles=fireParticles.slice(-110);
+}
+
+function drawFire(ctx,dt){
+  fireParticles=fireParticles.filter(p=>p.life>0);
+  fireParticles.forEach(p=>{
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=20; p.vx*=.97;
+    p.life-=p.decay*dt*(isSpeaking?1:3.5);
+    if(p.life<=0) return;
+    const t=1-p.life;
+    let rr=255,gg=0;
+    if(t<.25)      gg=Math.floor(255*(1-t/.25));
+    else if(t<.65) rr=Math.floor(255*(1-(t-.25)/.4*.35));
+    else           rr=Math.floor(185*(1-(t-.65)/.35));
+    ctx.globalAlpha=p.life*.72;
+    const gr=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size);
+    gr.addColorStop(0,`rgb(255,${Math.max(gg,155)},70)`);
+    gr.addColorStop(.45,`rgb(${rr},${gg},0)`);
+    gr.addColorStop(1,'transparent');
+    ctx.fillStyle=gr;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  });
+}
+
+function stopBurning(){
+  if(burnRafId){cancelAnimationFrame(burnRafId);burnRafId=null;}
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;}
+  if(audioCtx){try{audioCtx.close();}catch(e){}audioCtx=null;}
+  analyser=null;
+}
+
+// ══════════════════════════════════════
+//  SCREEN 6: COMPLETE
+// ══════════════════════════════════════
+function showComplete(){
+  document.getElementById('cmp-headline').textContent=talismanData.headline;
+  document.getElementById('cmp-body').innerHTML=talismanData.body.replace('\n','<br>');
+  showScreen('complete');
+  launchParticles();
+}
+
+function launchParticles(){
+  const canvas=document.getElementById('complete-fx');
+  canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+  const ctx=canvas.getContext('2d');
+  const COLS=['#ffd700','#ffaa00','#ff6600','#ffffff','#ffcc44','#ff9900'];
+  const pts=Array.from({length:65},()=>({
+    x:Math.random()*canvas.width, y:canvas.height+Math.random()*60,
+    vy:-(Math.random()*48+18), vx:(Math.random()-.5)*18,
+    life:Math.random()*.8+.2, decay:Math.random()*.18+.08,
+    size:Math.random()*4+1.4, color:COLS[Math.floor(Math.random()*COLS.length)]
+  }));
+  function loop(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pts.forEach(p=>{
+      p.x+=p.vx*.016; p.y+=p.vy*.016; p.life-=p.decay*.016;
+      if(p.life<=0){p.x=Math.random()*canvas.width;p.y=canvas.height+10;p.life=1;}
+      ctx.globalAlpha=p.life*.82; ctx.fillStyle=p.color;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1; requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ══════════════════════════════════════
+//  RESTART / SHARE
+// ══════════════════════════════════════
+function restart(){
+  stopBurning();
+  burnProgress=0; speakAccum=0; talismanOff=null; fireParticles=[];
+  userDrawing=null; talismanData=null;
+  initDrawScreen();
+  clearDrawCanvas();
+  showScreen('home');
+}
+
+function share(){
+  if(navigator.share){
+    navigator.share({
+      title:'道家符咒祈福',
+      text:`我完成了${talismanData?.name}仪式！${talismanData?.headline}，今天是我的幸运日✨`
+    }).catch(()=>{});
+  } else {
+    alert('截图发给好友吧！🎉');
+  }
+}
+
+// ══════════════════════════════════════
+//  EVENT BINDINGS + INIT
+// ══════════════════════════════════════
+document.getElementById('home-start-btn').addEventListener('click',()=>{
+  showScreen('draw');
+  setTimeout(initDrawScreen, 60);
+});
+document.getElementById('clear-btn').addEventListener('click', clearDrawCanvas);
+document.getElementById('done-btn').addEventListener('click', ()=>{
+  // Check if user drew anything
+  const dc  = document.getElementById('draw-canvas');
+  const ctx = dc.getContext('2d');
+  const d   = ctx.getImageData(0,0,dc.width,dc.height).data;
+  let hasInk = false;
+  for(let i=3;i<d.length;i+=4){ if(d[i]>10){hasInk=true;break;} }
+  if(!hasInk){ alert('请先在符纸上写下你的符文 ✍️'); return; }
+  startAnalyze();
+});
+document.getElementById('start-burn-btn').addEventListener('click', startBurning);
+document.getElementById('restart-btn').addEventListener('click', restart);
+document.getElementById('share-btn').addEventListener('click', share);
+</script>
+</body>
+</html>
